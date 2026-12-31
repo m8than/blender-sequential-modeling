@@ -1,276 +1,293 @@
 # Recipes
 
-## Complete worked model: desk lamp
+Sorted by how things are MADE, not by what they are. Most subjects need two or three of these sections. No section gives you sizes: look them up and measure them.
 
-Note the pattern: dimensions first, positions computed from them, parts overlap slightly, one side built then mirrored, small parts last.
+## One complete script, for the syntax
+
+It is no real thing: a sample block that uses most calls once. Learn the calls and the pattern from it, never the shapes, the numbers or the surfaces.
+With a photo, sizes and outlines come from `grid`, `follow` and `cutout`, surfaces from `mk.swatch`.
+
+The pattern: dimensions first, positions computed from them, parts overlap slightly, one side built then mirrored, small parts last.
 
 ```python
-# Articulated desk lamp, 0.20 w x 0.47 d x 0.52 h
-BASE_R, BASE_H = 0.09, 0.022
-PIVOT = (0, 0.05, 0.055)           # lower joint
-ELBOW = (0, 0.17, 0.33)            # middle joint
-HEAD = (0, -0.10, 0.47)            # upper joint, holds the shade
+W, D, H = 0.240, 0.140, 0.120                                # overall size of the block
+FOOT_H, SPLIT, FRONT = 0.012, 0.075, -D / 2                  # shared heights: every part that meets there uses them
+KNOB = (-0.060, 0.045)                                        # (x, z) on the front
 
-spec(size=(0.18, None, 0.52), parts={"Base": (0.18, 0.18, 0.022), "Shade": None, "ArmLow_L": None})
-view(az=50, el=15)
-studio("warm")
+spec(size=(None, None, None), parts={"Case_Low": (W, D, None)})
+view(az=28, el=16)
+mat("COATED", "#5B6266", rough=0.45, lacquer=0.4, wear=0.25, under="#8A8C8E", under_metal=1, dirt=0.3)     # a coated surface, rubbed bare at the edges
+mat("BARE", "#A8A49A", metal=1, rough=0.35, wear=0.2, dirt=0.3)                                              # bare metal
+mat("DULL", "#26272A", rough=0.8, layers=[layer("dot", 0.0008, relief=0.00005, cover=0.5)])                   # dark and dull, fine grain
+mat("FIBRES", "#7C6A58", rough=0.6, layers=[layer("streak", (0.12, 0.002), "#54453A", amount=0.6, relief=-0.0001), layer("cloud", 0.05, "#655546", amount=0.4)])
+mat("LETTERS", "#D8D4C8", rough=0.9)
+studio(contrast=0.5)
 
-mat("Enamel", "paint", "#2E4A52", rough=0.35)
-mat("Brass", "brass")
-mat("Cord", "fabric", "#2A2A2C", scale=0.4)
-mat("Rubber", "rubber")
-mat("Inner", "paint", "#EFE9DC", rough=0.6)
-mat("Bulb", "glow", "#FFD59A", glow=8)
+with group("Case"):
+    box("Case_Low", (W, D, SPLIT - FOOT_H), (0, 0, FOOT_H), "COATED", bevel=0.004, anchor="bottom")
+    box("Case_Seam", (W - 0.004, D - 0.004, 0.004), (0, 0, SPLIT), "DULL", bevel=0)                           # the gap between two shells
+    plate("Case_Top", rrect(W, D, 0.018), H - SPLIT - 0.0015, (0, 0, (H + SPLIT + 0.0015) / 2), "FIBRES", bevel=0.003)
+    cut("Case_Low", box("c", (0.080, 0.010, 0.034), (0.055, FRONT, 0.045), bevel=0.002))                       # a recess in the front
+    for i in range(6):
+        cut("Case_Low", box("c", (0.004, 0.030, 0.024), (0.030 + i * 0.010, FRONT, 0.045), bevel=0))            # a row of slots in it
 
-with group("Base"):
-    lathe("Base", [(BASE_R, 0), (BASE_R, 0.012), (BASE_R * 0.93, BASE_H), (0, BASE_H)], (0, 0.05, 0.002), "Enamel")
-    cyl("BaseTrim", BASE_R + 0.0012, 0.003, (0, 0.05, 0.0085), "Brass")
-    cyl("BasePad", BASE_R * 0.92, 0.004, (0, 0.05, 0.002), "Rubber")
-    lathe("Stem", [(0.014, 0), (0.009, 0.01), (0.009, 0.034)], (0, 0.05, 0.022), "Brass")
-    lathe("Switch", [(0.008, 0), (0.008, 0.005), (0.006, 0.008), (0, 0.009)], (0.05, 0.0, 0.0235), "Brass")
+with group("Knob"):
+    ring("Knob_Collar", 0.0215, 0.0016, (KNOB[0], FRONT - 0.0005, KNOB[1]), "BARE", axis="Y")
+    lathe("Knob_Body", [(0.0200, 0), (0.0200, 0.004), (0.0165, 0.006), (0.0160, 0.016), (0.0145, 0.018), (0, 0.0185)], (KNOB[0], FRONT + 0.001, KNOB[1]), "DULL", axis="-Y")   # every step of the diameter in one profile
+    box("Knob_Mark", (0.0012, 0.0006, 0.010), (KNOB[0], FRONT - 0.0176, KNOB[1] + 0.008), "LETTERS", bevel=0)
+    text("Knob_Text", "0 1 2 3", 0.005, 0.0001, (KNOB[0], FRONT, KNOB[1]), "LETTERS", arc=0.027, start=90)
 
-with group("Arms"):
-    for nm, a, b in (("ArmLow", PIVOT, ELBOW), ("ArmTop", ELBOW, HEAD)):
-        off = 0.011 if nm == "ArmLow" else 0.018
-        tube(nm + "_L", [(-off, a[1], a[2]), (-off, b[1], b[2])], 0.0045, "Enamel")
-        mirror(nm + "_L")
-    for nm, p in (("Lower", PIVOT), ("Elbow", ELBOW), ("Upper", HEAD)):
-        cyl("Joint" + nm, 0.013, 0.030, p, "Brass", axis="X")
-        cyl("JointPin" + nm, 0.005, 0.052, p, "Brass", axis="X")
-        bolt("JointNut" + nm + "_L", 0.008, (-0.024, p[1], p[2]), "-X", "Brass")
-        mirror("JointNut" + nm + "_L")
+with group("Side"):
+    tube("Side_Bar_L", [(-W / 2 + 0.002, -0.040, 0.050), (-W / 2 - 0.022, -0.040, 0.050), (-W / 2 - 0.022, 0.040, 0.050), (-W / 2 + 0.002, 0.040, 0.050)], 0.0045, "BARE", bend=0.012)
+    for y in (-0.040, 0.040):
+        cyl(f"Side_Flange{'F' if y < 0 else 'B'}_L", 0.009, 0.003, (-W / 2 - 0.001, y, 0.050), "BARE", axis="X")
+    mirror("Side_*_L")                                                                                          # makes the right side
 
-with group("Head"):
-    # built upright around x=y=0, opening down, then tilted into place as one unit
-    lathe("Shade", [(0.082, 0), (0.078, 0.03), (0.055, 0.075), (0.028, 0.10), (0.024, 0.135)], (0, 0, 0), "Enamel", wall=0.002, smooth=True)
-    lathe("ShadeLiner", [(0.0785, 0.002), (0.0745, 0.03), (0.0515, 0.075), (0.0245, 0.10)], (0, 0, 0), "Inner", wall=0.001, smooth=True)
-    ring("ShadeRim", 0.081, 0.0022, (0, 0, 0), "Brass")
-    cyl("Socket", 0.025, 0.045, (0, 0, 0.142), "Brass")
-    radial(box("Vent_1", (0.002, 0.006, 0.020), (0.025, 0, 0.145), "Rubber"), 10)
-    lathe("Bulb", [(0.012, 0.10), (0.016, 0.085), (0.028, 0.055), (0.022, 0.030), (0, 0.022)][::-1], (0, 0, 0), "Bulb", smooth=True)
-    cyl("BulbCollar", 0.0135, 0.03, (0, 0, 0.11), "Brass")
-    box("HeadBracket", (0.022, 0.012, 0.03), (0, 0.028, 0.145), "Brass")
-    head = ["Shade", "ShadeLiner", "ShadeRim", "Socket", "Vent_*", "Bulb", "BulbCollar", "HeadBracket"]
-    move(head, by=(HEAD[0], HEAD[1] - 0.032, HEAD[2] - 0.145), rot=(-28, 0, 0), about=(0, 0.032, 0.145))
-
-with group("Cord"):
-    tube("Cord", [(0, 0.135, 0.008), (0.02, 0.19, 0.004), (0.09, 0.24, 0.004), (0.06, 0.32, 0.004)], 0.003, "Cord")
-    cyl("CordGrommet", 0.006, 0.012, (0, 0.138, 0.008), "Rubber", axis="Y")
+with group("Small"):
+    cyl("Small_Foot_FL", 0.011, FOOT_H + 0.002, (-W / 2 + 0.025, FRONT + 0.025, 0), "DULL", anchor="bottom")
+    mirror("Small_Foot_FL"); mirror("Small_Foot_F*", "Y")                                                        # one built, four there
+    copies(bolt("Small_Screw_1", 0.0035, (-W / 2 + 0.012, FRONT, FOOT_H + 0.010), "-Y", "BARE", kind="slot"), [(W - 0.024, 0, 0), (0, 0, 0.042), (W - 0.024, 0, 0.042)])
 ```
 
-## Right construction by subject
+## Assembled from parts (furniture, housings, machines, buildings, devices)
 
-### Furniture
-- Seat height 0.45, table height 0.74, chair overall 0.80-0.95, sofa seat depth 0.55, shelf depth 0.30, door 0.80 x 2.0.
-- Legs taper (`box(..., taper=...)`, `lathe`, or `tube` with two radii) and lean outward 3-8 degrees. Straight square legs look cheap.
-- Never one solid block: frame + panel + reveal gap (3 mm) + handle + feet. Drawer fronts are separate parts, 2-3 mm proud, with a gap all round.
-- Upholstery is `cushion` or `box` with a large bevel, plus seams from thin `tube`s, plus buttons.
-- Curved backrests: `loft` with axis "X", or a `plate` with a `curve(...)` outline.
+- Look for the parts it was put together from, and build those: frame, panel, leaf, cover, foot. One solid block with lines on it is always wrong.
+- Between two parts there is a gap, a step or a trim. Measure its width in a close photo. Panels stand proud or sit back, never exactly level.
+- Every opening is a stack: hole (`cut`), edge or frame around it, then what is inside, set back.
+- Shells are two halves with a seam: two bodies with a small gap and a thin dark box inside it.
+- Uprights, legs and walls often lean or taper a little. Measure top and bottom.
+- Things that repeat (slats, slots, steps, tiles, spokes): count them, build one, then a loop, `copies` or `radial`.
+- What it stands on, hangs on or is opened with belongs to it: feet, hinges, handles, latches, cables, screws.
+- Large smooth bodies: `loft` with 6-9 measured sections; openings cut in; glazed areas are a second, slightly smaller body of dark clear material sunk into the first.
+- Things that roll: outer ring (`cyl` with `hole`), rim (`ring`), `radial` spokes or a dished `lathe`, hub, bolts. Cut the space for them larger than they are.
+- Padded things: `cushion`, or `box` with a large bevel, with seams from thin `tube`s laid on with `drape`.
+- Screens and lights: set back, dark clear pane over a thin glowing panel, a gap around every button.
 
-### Vehicles
-- Start with wheel diameter; a car is about 7 wheels long, 2.8 wide, 2.2 high (4.4 x 1.8 x 1.4 m, wheel 0.64).
-- Body: `loft` along Y with 6-9 sections (nose, bonnet, windscreen base, doors, rear, tail), `power=3.5`. The cabin is a second, narrower loft in dark glass, sunk into the body; add roof and pillars in body colour.
-- Wheel arches: `cut` the body with `cyl(axis="X")` 8% larger than the tyre. The wheel sits inside the arch.
-- Wheel = tyre (`cyl` with `hole` and big bevel) + rim ring + `radial` spokes + hub + bolts. Build `_FL`, `mirror` it, then `copies` to the rear.
-- Then lights (recessed, with a lens), grille, bumpers, mirrors, door seams (thin dark boxes or cuts), handles, plates, wipers.
+## Traced from the photo (anything with a clear side view)
 
-### Animals
+- `follow` gives the real edges, `trace` makes the solid, `press` stamps the ribs, `photo` brings the real surface. A pressed part with ribs, the pattern (points are (x, z), two per edge, read off the grid):
+
+```python
+A = follow(EDGE_A_START, EDGE_A_END)
+B = follow(EDGE_B_START, EDGE_B_END)                    # the opposite edge, same direction
+A, B = [(A[0][0], Z_INSIDE)] + A, [(B[0][0], Z_INSIDE)] + B      # run it a few mm into its neighbour
+trace("NAME_Body", A, B, THICKNESS, "SURFACE", power=9, ends="cut",
+      press=[rib(k, T_START, T_END, RIB_WIDTH, RIB_HEIGHT) for k in RIB_PLACES]       # k = 0 at edge A .. 1 at edge B, t = 0 .. 1 along the part
+          + [panel(K0, K1, T0, T1, FIELD_HEIGHT)])                                      # raised (+) or sunk (-) field
+```
+
+- Carved or moulded parts: the same `trace` with a list of thicknesses, measured in a photo from above: `[(0, D0), (0.3, D1), (0.7, D2), (1, D3)]`, `power` 2.5-3.5, with `photo=0.9`.
+- Measure ribs, pins and slots on a close `grid` crop, so that they lie on those in the photo.
+- Check `compare_image`: photo and model must look like the same object. Everything seen twice is a detail in the wrong place.
+- Milled bodies: `plate(outline, thickness, plane="XZ")` with the traced outline, then `cut` recesses, then raised panels, then pins and rivets.
+- Sheet-metal covers: the real side profile with its corners, `smooth=False, ends="cut", power=3.2`, ribs with `press`.
+  Only the upper half shows, so put `edge_b` as far below the joint as the top is above it and let the body hide it.
+- Few points: a straight stretch needs only its two ends. Every extra point adds a wobble.
+- Pressed ribs, grooves and lines: make the whole row in one loop, all the same length and radius. Do not patch single ribs later.
+
+## Measuring on an angled photo
+
+`angle(photo, seen=...)` is enough to compare. With points it also measures lengths that no data sheet gives. `mk.grid(photo, pixels=True)`, zoom into every corner with `box=`, and write down 8-12 points as `((x, y, z), (px, py))`.
+A number you do not know gets a name in quotes, and the kit measures it. The same name means the same number, a minus its mirror image, so left and right end of one edge are the best points:
+
+```python
+angle("refs/<photo>.jpg", points=[
+    (("-w", -DEPTH / 2, "h1"), (<px>, <py>)), (("w", -DEPTH / 2, "h1"), (<px>, <py>)),     # left and right end of the lower front edge: half width w and height h1 are measured
+    (("-w", DEPTH / 2, "h1"), (<px>, <py>)),                                               # the same edge at the back: gives the depth its scale
+    ((0, "y2", HEIGHT), (<px>, <py>)),                                                     # the highest point, in the middle
+    ...], seen=(<az>, <el>))
+```
+
+- Put it below `spec(size=...)`: nothing can lie outside the known size, that rules out false solutions. Pixels of the object itself, not of a cable, strap or shadow in front of it.
+- A point with an unknown depth AND an unknown height hardly helps. Have at least four points with only one name or none, at different heights and depths.
+- Type only numbers that you really know: usually overall width, height, depth. **Know exactly what a data sheet measured** (body alone or with everything that sticks out). In doubt give it a name.
+- Then `mk.grid(project, photo=1)`. Every red ring must sit on its green cross, and the box must stand around the object like a crate. Whole groups of points off? Then a size you typed is wrong: replace it by a name and look again.
+- `wrong_points` names a point that does not fit the others, and where it should be. "NOT CERTAIN" = a second camera place fits too: give `seen` and replace names by numbers.
+- `measured` gives the numbers with their uncertainty. Put them into `common.py`. NOT RELIABLE = add points nearby.
+- `mk.grid(project, y=<depth of a flat side>)` straightens that side: read positions of everything that lies in it. This works without points too: roughly from `spec(size=...)` alone, exactly after the first build of `main.py`. Read a dial, a door or a drawer front off this picture instead of guessing it from the angled photo.
+
+## Cut and sewn (shoes, bags, gloves, clothes, upholstery, balls, sails)
+
+Soft things have no edge you could type by eye. **Build the soft body roughly, let `fit` pull it onto the photo, then lay every piece and every thread onto that surface.** Files: one part for the soft body, one per stiff thing it is joined to (sole, frame, buckle), and the pieces and seams last.
+
+```python
+# parts/shell.py: the whole soft body is ONE body. 2-4 limbs through its middle, radius = half its thickness there
+body("Shell_Body", [limb((X0, 0, Z0, R0), (X1, 0, Z1, R1), (X2, 0, Z2, R2), wide=WIDE), limb(...)], "SURFACE", detail=SIZE / 100)     # wide = width : height of the section
+
+# parts/pieces.py, last in main.py
+fit("*", fixed=["STIFF_PART*"])                              # outline and folds from the photo. Stiff parts (from `follow`) count for the outline but stay as they are. outline_after should be above 97
+hollow("Shell_Body", WALL, "LINING", side="top")              # only if it is open; WALL = thickness of the material
+EDGE = [(x, z), ...]                                          # the outline of one piece as it lies on the photo, read off a grid crop
+patch("Pieces_A", EDGE, "Shell_Body", WALL, "SURFACE", side="both")
+stitch("Pieces_SeamA", [(x, z), ...], ["Pieces_A*", "Shell_Body"], "THREAD", side="both", length=STITCH, gap=GAP, r=THREAD / 2, rows=2, apart=ROW_DISTANCE)
+for i, (x, z) in enumerate(HOLES):                            # eyelets, studs, buttons sit ON the piece
+    ring(f"Pieces_Ring_{i}", RING_R, RING_THICK, (x, FRONT_Y, z), "METAL", axis="Y")
+    stick(f"Pieces_Ring_{i}", "Pieces_A_Near", "front", out=0.6)
+tube("Pieces_Cord", [A] + drape([(xa, ya), (xm, 0), (xb, yb)], "Shell_Body", "top", lift=CORD_R, n=20) + [B], CORD_R, "CORD")     # laces, straps, drawstrings lie on the surface
+```
+
+- The photo material (`photo=0.9` plus a `swatch`) on the soft body AND on its pieces: then folds, wear and stains fit together. Thread, metal and cords get materials of their own.
+- Count the pieces on the photo: every line where leather or cloth ends is the edge of a `patch`, with a seam a few mm inside it. Edge without seam or seam without edge looks printed.
+- Measure stitches on a close photo: usually 2-4 mm long, thread below 1 mm.
+- Soft things are never symmetrical: do not smooth away the folds that `fit` brings.
+- Flat cloth lying or hanging: `skin` through 6-10 wavy cross-sections.
+
+## Turned, thrown or blown (round about one axis)
+
+- The outline on the photo IS the profile, so let the kit measure it. One call for each part or material, with the heights where they meet:
+
+```python
+photo_lathe("NAME_Body", 0, Z_JOINT, "SURFACE_1")
+photo_lathe("NAME_Lid", Z_JOINT, Z_TOP, "SURFACE_1", wall=WALL, closed="top")
+photo_tube("NAME_Spout", ROOT, mat="SURFACE_1", mouth=(RIM_LEFT, RIM_RIGHT), wall=WALL, inside="SURFACE_2")   # each point (x, z) off the grid
+photo_tube("NAME_Handle", UPPER_ROOT, LOWER_ROOT, "SURFACE_1", via=[OUTERMOST_POINT], thick=DEPTH)
+band("NAME_Trim", "NAME_Body", Z_BAND, BAND_HEIGHT, "SURFACE_3")
+```
+
+- The camera looked down a little (you see the rims as ellipses)? `reference(..., down=(degrees, 0))`: the kit takes the ellipses out of the profile. degrees = asin(height / width of such an ellipse).
+- Inner lines that do not show on the edge (a joint, a thin groove) are added afterwards. Round parts whose edge is hidden: one `lathe` with every step in the profile, not one plain `cyl`. Things that stick out towards the camera look too big: take their diameter from the maker's data.
+- Handles, spouts and feet were added afterwards: overlap them and `fuse`, or show the joint if the real one shows it.
+
+## Round glass to look into, dials, lettering
+
+- Main photo: exactly from the front, camera level. Pass `height=`. Seen from above, the top part grows and the whole thing looks clumsy.
+- Write down as numbers before you build: the height of every layer of the housing, diameter and length of everything that sticks out, and the distance from its centre to the centre of the housing.
+- Everything around the glass needs a hole, or it covers the glass. The pattern, with R = radius of the glass and Y = its depth, both measured:
+
+```python
+lathe("NAME_Tube", [(R_OUT, 0), (R_OUT * 1.05, 0.001), (R_OUT * 1.05, STEP_1), (R_OUT, STEP_2), (R_OUT, LENGTH)], (X, Y_FRONT, Z), "SURFACE", axis="Y", hole=R * 1.2)
+knurl("NAME_Grip", R_GRIP, GRIP_WIDTH, (X, Y_GRIP, Z), "SURFACE", axis="Y", hole=R * 1.3)
+optic("NAME_Glass", R, (X, Y_GLASS, Z), "-Y", coating="<#hex of the reflections>", iris=0.6)
+text("NAME_Text", "<real lettering>", LETTER_HEIGHT, 0.0001, (X, Y_RING, Z), "LETTERS", arc=R_LETTERS, start=90)
+```
+
+- Small framed panes: `window(name, w, h, (x, FRONT_Y, z), "FRAME")`: frame and dark domed glass in one call, placed ON the surface. Never a flat coloured panel, never a flat glass plate.
+- Dials: `knurl` + a flat top disc + `text(..., face="top", arc=...)` with one number per call, turned with `start`.
+
+## With fur: animals
 **Order: `head`, `body` for torso and legs, `fit`, and `fur` last.** Judge the CLAY tile before you add fur: hair hides nothing.
 **Hero camera of an animal = the side of the photo**: `view(az=...)` between 0 and the direction the face looks to (nose right of the middle between the eyes = positive az), at most 5 degrees beyond. From any other side the face does not look like the photo any more.
 
 1. **Photo.** Sharp, at least 1400 px, whole animal with paws **on open ground, no grass, leaves or snow in front of them**, head up, **mouth closed, both eyes open and visible**, face turned less than about 45 degrees, even light. Any background is fine.
    The animal may stand or sit at an angle to the camera: still `view="front"`. Turn the animal in the model, never the camera.
 2. **Camera height.** People photograph animals from above. Far paws sitting higher in the picture than near ones = camera above: `reference(..., down=(8, -0.10))`.
-   First number: degrees (5-15 usual, 0 = level). Second: the y of the front paws in your model. Too little `down` leaves paws hovering.
-3. **Size.** `size` in `reference()` = real width of the animal in the photo. Check with the eyes: a cat's are about 0.040-0.048 apart, a fox's 0.061, a large dog's 0.065-0.075.
-4. **Head.** `grid` crop of the face, then read both eye centres, the nose tip and both ear tips. `head("Head", "cat", eyes=..., nose=..., ears=...)` gives skull, eyes, lids, nose, ears, whiskers and the head's fur settings,
-   turned and tilted as in the photo. **Always use `head` for these kinds**, never your own `body` head; every hand-made one so far had a ball skull and staring eyes. Kinds: `cat` (lynx, lion, tiger), `fox` (wolf, jackal), `dog` (bear, otter, seal). It prints `neck`: start the neck limb there.
-   The iris colour is read from the photo: leave `iris=` out, typed colours come out lime green. Leave the eyes, lids and whiskers as they come; `open` 0.4-0.55 looks calm, above 0.6 stares. `ear_back="#2A1C16"` = ears that are dark behind (foxes have it by themselves).
+   First number: degrees (0 = level). Second: the y of the front paws in your model. Too little `down` leaves paws hovering.
+3. **Size.** `size` in `reference()` = real width of the animal in the photo, tail and all. Look up the real body length or height of this animal on the web and compare it with the grid.
+4. **Head.** `grid` crop of the face with `step=0.005` (small animals 0.002). Read off and write into `plan.md`:
+
+   | Value | Where to measure |
+   | --- | --- |
+   | `eyes` | centres of both pupils |
+   | `nose` | tip of the nose |
+   | `ears` | both tips, without tufts of hair |
+   | `width` | the whole head at the cheeks, with hair |
+   | `crown`, `chin` | straight up from the EYE to the top of the head between the ears (not to the neck or the back behind it), and straight down to the jaw |
+   | `muzzle_width`, `nose_width` | snout just behind the nose; the bare nose |
+   | `eye_size`, `ear_width` | visible eyeball from corner to corner; widest part of an ear |
+   | `snout` | how far the nose lies in FRONT of the eyes. A front view does not show this: measure it in a second photo from the side, as a multiple of a length that both photos show |
+   | `gaze` | how far the eyes point outwards: 5-15 when both look ahead, 40-65 when they sit at the sides |
+   | `pupil`, `ear_point`, `ear_back`, `nose_color` | shape and colours, from the photo |
+
+   `head("Head", eyes=..., nose=..., ears=..., y=Y_OF_THE_EYES, coat="HeadCoat", ...)` gives everything on the head and turns and tilts it as in the photo. It returns `neck`: start the neck limb there.
+   Then open `face_image` and correct what lies beside its place. A note "measured again?" names values that are unusual: check them, keep them if they are right.
+   **Pure side view, one eye visible:** `eyes=((x, z),)`, `turn=` 60 to 90 (nose at the right of the picture; negative: left) and `eye_gap=` from another photo. Leave `snout=` out: snout and nod come from the way eye to nose, also when the animal looks down. Both eyes and both ears are built; give the tip of the ear you see. Do not make your own.
+   The iris colour is read from the photo: leave `iris=` out. `open` 0.4-0.55 looks calm, above 0.6 stares; round dark eyes of small animals 0.8-1. Leave lids, whiskers and mouth as they come.
    Do not give `ear_inner` or `ear_coat` unless the photo shows a very different colour: the hollow of the ear takes the photo colours and gets its long pale hairs by itself, when you call `fur("Head_Ear_*")` without a length.
 5. **Body.** Rough is enough, but it must be **anatomy in depth**: `fit` moves the outline onto the photo, it cannot invent a leg or a haunch. **Torso, shoulders, belly, rump and thighs are ONE `body`** (many shapes in one call), with one `fur`: with thighs of their own the coat ends in a hard edge like an apron. Only front legs, feet and tail are parts of their own. Paws stand at z = 0.
+   Mark the joints on the grid first: rump, loin, shoulder, neck, elbow, wrist, knee, heel, tail root and tip. (x, z) comes from the photo. For y think of the skeleton: which side is nearer to the camera, and by how much? **The camera stands at negative y**: a near leg has y below 0, a far leg y above 0, even when the animal looks sideways. A chest is about two thirds as wide as it is deep; look at a photo from above or from the front.
 6. **`fit("*", fur={...})`** in the fur file, after all parts and before any `fur`. It pulls the outline and the depth onto the photo, keeps the face, puts everything that lay on the floor in your model (paws, rump, tail: z near 0) back on the floor and gives sides the photo cannot see the colours next to them.
-   Read `fit` in the build result: `outline_before` below 75 or `largest_move_mm` above a tenth of the height = a limb sits in the wrong place: fix `body`, not `fit`.
+   **After `fit`, never move, turn or scale the animal**: the photo colours stay where they are, and a second eye appears beside the first. It must be right in size and place before.
+   Legs that stand at different places: build each one where the photo shows it, and write `None` for them in `spec(parts=...)`.
+   Read `fit` in the build result (`outline_after` is the skin before the hair, always higher than `outline_match_percent` of the finished model; the finished one counts): `outline_before` below 75 or `largest_move_mm` above a tenth of the height = a limb sits in the wrong place: fix `body`, not `fit`. A lifted or crossed limb that `fit` drags away: `fixed=["Leg_Raised"]` keeps it where you built it, it still counts for the outline.
    Build rump, haunches and tail so that they touch z = 0, even if the photo seems to show them higher: that is only the camera looking down.
    `fit("*")` includes the head: never leave `Head_*` out, or its ears and unseen sides get no colours.
-   The eyes of the photo are erased beside the eyes of the model. Still see a second, printed eye? Then `eyes=` was misread: `grid` crop of the face with `step=0.005`, read the centres of the pupils again.
-7. **Fur.** Never give `count`. `fur("Head_Skin")` and `fur("Head_Ear_*")` without a length: built in. **Never replace the head's own hair** with a length or comb list, and add no `bare` spots at the eyes: every attempt gave bald pink skin around staring eyes. Only `ruff=` and one number as length are allowed.
-   Do not reshape the built-in nose, lids or mouth either. For the rest use control points. Short coat (cat): chest 0.018, flank 0.014, legs 0.005-0.008, toes 0.003, tail 0.013.
-   Long coat (fox, shepherd dog, wolf): chest 0.040, back 0.030, legs 0.008-0.016, tail 0.045. Hair grows from the nose backwards and down the body.
+   The eyes of the photo are erased beside the eyes of the model. Still see a second, printed eye? Then `eyes=` was misread: look at `face_image`.
+7. **Fur.** Never give `count`. `fur("Head_Skin")` and `fur("Head_Ear_*")` without a length: built in. **Never replace the head's own hair** with a length or comb list, and add no `bare` spots at the eyes: every attempt gave bald pink skin around staring eyes. Only `hair=`, `ruff=` and one number as length are allowed.
+   For the rest use control points, and **measure the length** for every region by itself: chest, flank, back, legs, toes, tail. On the outline of the photo you see how far hairs stand out; the hair itself is about 1.5 times that.
+   Toes have the shortest hair, then legs, then flank and back; chest and tail mostly the longest. Hair that is too long on face and legs is the most frequent mistake.
+   Hair grows from the nose backwards and down the body, on a tail towards its tip.
 
-Coat materials: `mat("Coat", "fur", "#7D6C58", photo=1)`. Keep `photo=1`, no `fade` over it except for a dark or white tip that the photo does not show. The hex is for the sides the photo does not show: give it the colour of the flank (white legs: a white one). The kit then finds a matching patch in the photo.
+Coat materials: `mat("Coat", "<#hex of the flank>", hair=True, photo=1)`. Keep `photo=1`, no `fade` over it except for a dark or white tip that the photo does not show. The hex is for the sides the photo does not show (white legs: a white one). The kit then finds a matching patch in the photo.
 Wrong patch on the back? `photo_rest=(left, bottom, right, top)` = a plain piece of flank in grid coordinates.
 
-Complete worked example, a sitting tabby cat 0.42 m high (tested). For another animal keep the structure and change the numbers to your photo:
+The pattern for any furry animal. Every name in capitals is a point or number that YOU define first, from the grid:
 
 ```python
 # common.py
-reference("refs/cat.jpg", view="front", size=0.335, down=(8.5, -0.10))
-spec(size=(None, None, 0.42)); view(az=-3, el=6, lens=85, aspect=0.9); studio("light", backdrop=("#C9BBA8", "#A8A29A"))
-for n in ("HeadCoat", "EarCoat", "Coat", "LegCoat"): mat(n, "fur", "#7D6C58", photo=1)
-mat("TailCoat", "fur", "#5E5246", photo=1, fade=("T", "#14110F", 0.72, 0.80))        # dark tail tip
-mat("EarSkin", "skin", "#A97F72", rough=0.6, photo=1, photo_rest=None)
+reference("refs/<photo>.jpg", view="front", size=<width>, down=(<degrees>, <y of the front paws>))
+spec(size=(None, None, <height>)); view(az=<side the face looks to>, el=6, lens=85, aspect=1.0); studio(floor="<#hex>", wall="<#hex>", contrast=0.1)
+for n in ("HeadCoat", "Coat", "LegCoat", "TailCoat"): mat(n, "<#flank>", hair=True, photo=1)
 
-# parts/head.py: all points read off mk.grid crops
-head("Head", "cat", eyes=((-0.1022, 0.3345), (-0.0540, 0.3335)), nose=(-0.0785, 0.3035), y=-0.085, pupil_size=0.35, ear_inner="EarSkin", ear_coat="EarCoat")
+# parts/head.py: every number read off mk.grid crops, see the table above
+head("Head", eyes=(EYE_1, EYE_2), nose=NOSE, ears=(EAR_1, EAR_2), y=EYES_Y, coat="HeadCoat", snout=SNOUT, width=WIDTH, crown=CROWN, chin=CHIN,
+     muzzle_width=MUZZLE, nose_width=NOSE_W, eye_size=EYE, ear_width=EAR_W, gaze=GAZE, pupil=PUPIL)
 
-# parts/torso.py
+# parts/torso.py: points are (x, y, z); R_... = half the thickness of the body there, minus the hair
 body("Torso_Skin", [
-    limb((-0.030, 0.115, 0.062, 0.058), (-0.045, 0.085, 0.130, 0.060), (-0.068, 0.030, 0.200, 0.056), (-0.080, -0.015, 0.262, 0.048), (-0.079, -0.045, 0.310, 0.044)),   # rump, back, neck
-    blob((-0.092, -0.035, 0.185), (0.120, 0.095, 0.130)),                                                                       # chest
-    blob((-0.128, -0.020, 0.170), (0.050, 0.085, 0.110)), blob((-0.056, -0.020, 0.170), (0.050, 0.085, 0.110)),                 # shoulders
-    blob((-0.090, 0.020, 0.105), (0.110, 0.130, 0.110)),                                                                        # belly
-    blob((0.000, 0.060, 0.070), (0.075, 0.150, 0.130), rot=(15, 0, -10)), blob((-0.110, 0.070, 0.068), (0.075, 0.140, 0.125), rot=(15, 0, 10)),   # haunches
-], "Coat", blend=0.030)
-for tag, X in (("L", -0.106), ("R", -0.012)):                             # hind feet, flat on the floor beside the front paws
-    body(f"Foot_{tag}", [limb((X + (0.012 if tag == "R" else -0.012), 0.030, 0.020, 0.018), (X, -0.030, 0.0135, 0.0130), (X, -0.052, 0.0125, 0.0130), wide=1.25)]
-        + [blob((X + d, -0.068 + abs(d) * 0.35, 0.0090), (0.0108, 0.019, 0.0155), blend=0.0022) for d in (-0.0130, -0.0043, 0.0043, 0.0130)], "LegCoat", blend=0.012, detail=0.0010)
+    limb((*RUMP, R_RUMP), (*LOIN, R_LOIN), (*BACK, R_BACK), (*SHOULDERS, R_SHOULDERS), (*NECK, R_NECK)),      # spine; NECK = "neck" from head()
+    blob(CHEST, CHEST_SIZE), blob(BELLY, BELLY_SIZE),
+    blob(SHOULDER_NEAR, SHOULDER_SIZE), blob(SHOULDER_FAR, SHOULDER_SIZE),
+    blob(THIGH_NEAR, THIGH_SIZE, rot=THIGH_TILT), blob(THIGH_FAR, THIGH_SIZE, rot=THIGH_TILT),
+], "Coat", blend=0.07 * HEIGHT)
 
-# parts/legs.py: shoulder, elbow, wrist, ankle, paw, four toes
-for tag, X, U in (("L", -0.144, -0.132), ("R", -0.058, -0.056)):
-    body(f"Leg_{tag}", [limb((U, -0.020, 0.185, 0.030), (X + 0.002, -0.048, 0.130, 0.0215), (X, -0.066, 0.080, 0.0165), (X, -0.074, 0.035, 0.0145), (X, -0.080, 0.018, 0.0145)),
-        blob((X, -0.088, 0.0125), (0.036, 0.040, 0.024), blend=0.010)]
-        + [blob((X + d, -0.106 + abs(d) * 0.35, 0.0095), (0.0112, 0.020, 0.0165), blend=0.0022) for d in (-0.0135, -0.0045, 0.0045, 0.0135)], "LegCoat", blend=0.016, detail=0.0010)
+# parts/legs.py: one body per leg, from inside the torso down to the toes; at least shoulder, elbow, wrist, heel of the paw
+for tag, (SHOULDER, ELBOW, WRIST, HEEL) in LEGS.items():
+    body(f"Leg_{tag}", [limb((*SHOULDER, R1), (*ELBOW, R2), (*WRIST, R3), (*HEEL, R4))] + paw(HEEL_ON_FLOOR[tag], PAW_LENGTH, PAW_WIDTH, to=TOES_POINT_TO), "LegCoat", blend=0.4 * PAW_WIDTH, detail=PAW_WIDTH / 34)
 
-# parts/tail.py
-tube("Tail_Core", [(0.005, 0.130, 0.022), (0.045, 0.135, 0.018), (0.090, 0.110, 0.016), (0.135, 0.075, 0.016), (0.158, 0.055, 0.015)], [0.014, 0.0125, 0.0125, 0.014, 0.007], "TailCoat")
+# parts/tail.py: at least 5 points, one radius per point, without the hair
+tube("Tail_Core", TAIL_POINTS, TAIL_RADII, "TailCoat")
 
 # parts/fur.py: the last part. main.py: part("head", "torso", "legs", "tail", "fur")
-L = [((-0.09, -0.08, 0.24), 0.020), ((-0.09, -0.08, 0.16), 0.018), ((-0.03, 0, 0.22), 0.015), ((0.03, 0.06, 0.08), 0.014), ((-0.15, 0.05, 0.10), 0.014), ((-0.07, 0.12, 0.15), 0.015)]
-fit("*", fur={"Torso_Skin": L, "Leg_*": 0.005, "Foot_*": 0.0035, "Tail_Core": 0.013})      # the same lengths as below
+LENGTHS = [(CHEST_POINT, L_CHEST), (FLANK_POINT, L_FLANK), (BACK_POINT, L_BACK), (THIGH_POINT, L_THIGH)]       # 4-8 points spread over the body
+COMB = [(CHEST_POINT, (0, -0.2, -1)), (FLANK_POINT, (0, 0.4, -0.9)), (BACK_POINT, (0, 0.6, -0.8))]             # roughly where the TIPS point. The exact direction is read off the photo by the kit
+fit("*", fur={"Torso_Skin": LENGTHS, "Leg_*": L_LEG, "Tail_Core": L_TAIL})                                    # the same lengths as below
+claws("Leg_*", CLAW, "Claw")                                                                                  # visible length of a claw; leave out for hooves
 fur("Head_Skin"); fur("Head_Ear_*")
-fur("Torso_Skin", L, comb=[((-0.09, -0.08, 0.2), (0, -0.2, -1)), ((0.03, 0.05, 0.10), (0.15, 0.4, -0.9)), ((-0.15, 0.05, 0.10), (-0.15, 0.4, -0.9)), ((-0.07, 0.12, 0.15), (0, 0.4, -1))], lie=0.82, clump=0.35)
-fur("Leg_*", [((-0.10, 0, 0.15), 0.008), ((-0.10, -0.07, 0.05), 0.0055), ((-0.10, -0.10, 0.01), 0.0028)], comb=[((-0.1, -0.05, 0.12), (0, 0.05, -1)), ((-0.1, -0.10, 0.02), (0, -0.8, -0.5))], lie=0.86, clump=0.25)
-fur("Foot_*", 0.0035, comb=(0, -1, -0.1), lie=0.86, clump=0.2)
-fur("Tail_Core", 0.013, comb=[((0.02, 0.13, 0.02), (1, 0, 0)), ((0.09, 0.11, 0.016), (0.8, -0.55, 0)), ((0.15, 0.06, 0.016), (0.8, -0.6, 0))], lie=0.72, clump=0.35)
+fur("Torso_Skin", LENGTHS, comb=COMB, lie=0.82, clump=0.35)
+fur("Leg_*", [(ELBOW_POINT, L_LEG), (TOES_POINT, L_TOES)], comb=[(ELBOW_POINT, (0, 0.05, -1)), (TOES_POINT, (0, -0.8, -0.5))], lie=0.86, clump=0.25)
+fur("Tail_Core", L_TAIL, comb=[(TAIL_POINTS[1], DIRECTION_1), (TAIL_POINTS[-2], DIRECTION_2)], lie=0.76, clump=0.35)      # bushy: longer hair, not a thicker core
 ```
 
-Long coats (fox, wolf, shepherd dog): `lie=0.82, clump=0.35`; more clump gives a shaggy, wet outline. Bushy tail: `tube` radius 0.034, fur 0.036, `lie=0.80, clump=0.4`.
-
-Body of a fox that sits sideways and looks over its shoulder, tail in front, rump at the right (photo 0.60 m wide, `down=(10, -0.10)`, tested). Head, legs and fur as above:
-
-```python
-body("Torso_Skin", [
-    limb((0.215, 0.140, 0.095, 0.080), (0.180, 0.120, 0.190, 0.100), (0.100, 0.070, 0.270, 0.095), (0.020, 0.010, 0.330, 0.080), (-0.050, -0.020, 0.390, 0.068)),   # rump, back, neck
-    blob((-0.060, -0.035, 0.300), (0.170, 0.140, 0.200)), blob((0.000, -0.020, 0.250), (0.120, 0.120, 0.180)), blob((0.080, 0.050, 0.180), (0.160, 0.150, 0.150)),     # chest, shoulder, belly
-    blob((0.130, 0.010, 0.140), (0.230, 0.130, 0.220), rot=(0, 12, 0)), blob((0.210, 0.160, 0.110), (0.150, 0.130, 0.190)),                                           # haunch, rump
-], "Coat", blend=0.04)
-tube("Tail_Core", [(0.250, 0.110, 0.050), (0.190, 0.020, 0.050), (0.090, -0.075, 0.050), (-0.040, -0.130, 0.050), (-0.160, -0.150, 0.046), (-0.250, -0.150, 0.036), (-0.285, -0.150, 0.026)],
-     [0.024, 0.030, 0.034, 0.036, 0.036, 0.026, 0.010], "TailCoat")
-```
- Build the fur part with all skins as context: `mk.build(".../parts/fur.py", context=["head", "torso", "legs", "tail"], close=["Head_Skin@-15", "Leg_R@-15"])`.
-Standing animal from the side: `head` only takes photos that show both eyes; for a pure profile build the head yourself.
-
-**Only for animals that `head` does not know** (horse, rabbit, cow, elephant, mouse): build the head yourself with `body`, give `fit` the `pins` of eyes and nose, then as above. A long-snouted head as a pattern to change; it is built around 0,0,0 and moved into place with `move("Head_*", by=H, rot=(nod, tilt, turn), about=(0, 0, 0))`:
-
-```python
-body("Head_Skin", [
-    blob((0, 0.015, 0.012), (0.106, 0.125, 0.092)), blob((0, -0.034, 0.006), (0.072, 0.075, 0.056)),       # skull, forehead that runs down to the muzzle
-    blob((0.036, -0.004, -0.022), (0.062, 0.085, 0.064), pair=True),                                        # cheeks
-    limb((0, -0.040, -0.016, 0.030), (0, -0.082, -0.036, 0.0185), (0, -0.112, -0.046, 0.0125), blend=0.018),   # muzzle
-    blob((0.0085, -0.098, -0.052), (0.021, 0.040, 0.020), pair=True, blend=0.008),                          # whisker pads
-    limb((0, -0.030, -0.054, 0.022), (0, -0.075, -0.064, 0.0115), (0, -0.102, -0.066, 0.0070), blend=0.008),   # lower jaw
-    blob((0.030, -0.040, 0.021), (0.034, 0.030, 0.014), rot=(0, 14, 0), pair=True, blend=0.012),            # brows
-    carve(limb((0.0004, -0.118, -0.060, 0.0014), (0.009, -0.104, -0.061, 0.0014), (0.017, -0.080, -0.057, 0.0012), pair=True), blend=0.002),  # mouth line
-    carve(blob((0.031, -0.056, 0.001), (0.027, 0.022, 0.019), pair=True), blend=0.006),                     # eye sockets
-], "HeadCoat", blend=0.028, detail=0.0013)
-eye("Head_Eye", 0.0120, (-0.0305, -0.0445, 0.001), look=(-0.42, -1, 0), iris="#8A6A3A", pupil="round", iris_size=0.95, lid="Lid", open=0.50, tilt=14, pair=True)
-ear("Head_Ear", (-0.050, 0.020, 0.022), (-0.103, 0.022, 0.128), 0.086, "EarCoat", cup=0.52, face=(-0.25, -1, 0.1), point=1.45, pair=True)
-```
-
-Prey animals have eyes at the sides (`look=(-1, -0.5, 0)`), hunters at the front. Hooves, claws, horns: `skin` or `tube` with radii, added after `fit`. Hair lengths near the nose 0.003, forehead 0.008, cheeks 0.015-0.03; `avoid=["Head_Eye*", "Head_Nose"]`.
+Build the fur part with all skins as context: `mk.build(".../parts/fur.py", context=["head", "torso", "legs", "tail"], close=["Head_Skin", "Leg_L"])`.
+More `clump` than 0.4 gives a shaggy, wet outline. Hooves, horns, tusks, trunks: `skin` or `tube` with radii. Claws: `claws("Leg_*", <visible length in m>, "Claw")` after `fit`, for all paws made with `paw`. Something held in the paws is a part of its own; bend the wrists so that the toes touch it (`paw(..., to=, up=)`).
 A stuffed or plastic look has three usual causes: hair too long on face and legs, eyes too big or too wide open, no lower jaw.
+
+**No fur on the head** (thick skin, scales, feathers): `body` with skull, cheeks, muzzle and lower jaw as shapes that flow into each other, `carve` for the mouth line and eye sockets, `eye` with lids, then `fit` with `pins={"Head_Eye_L": (x, z), ...}` for eyes and nose.
 
 Birds: `body` for head, breast and belly; feathers are `leaf` or `skin` blades in overlapping rows from tail to head, large on wing and tail, tiny on the breast. Fish and reptiles: `body`, `fit` without `fur`, plus a fine bump.
 
-### People and stylised characters
-- Adult human 7.5 heads tall, stylised figure 3-4 heads. Body, arms and hands are `body` shapes like above; hair on the head is `fur` with length 0.05-0.25 and high `clump`.
-- **The face decides everything.** Spend a third of the script on it: brow, cheekbones, nose, lips and chin as blobs, `carve` for sockets and mouth, `eye` with `iris_size=0.5` and a `lid` in skin colour.
-- Brows are short arches set HIGH and level or raised at the inner end (friendly). Sloping down to the nose = angry.
-- Cartoon style: big eyes, 20-25% of the head width each, one big and one small highlight on the same side, short muzzle, smile with `tube(..., drape(...))`.
+## With a face, without fur: people and invented characters
+
+- Measure the figure in head-heights on a photo or drawing: whole body, shoulders, elbows, hips, knees. Body, arms and hands are `body` shapes like above; hair on the head is `fur` with a measured length and high `clump`.
+- **The face decides everything.** Spend a third of the script on it: brow, cheekbones, nose, lips and chin as blobs, `carve` for sockets and mouth, `eye` with a smaller `iris_size` (compare the white you see) and a `lid` in skin colour.
+- Brows that slope down to the nose look angry, level or raised at the inner end friendly.
 - Pose with a story: head slightly turned or tilted, weight on one leg. Avoid a stiff symmetrical front pose. Limbs need a bend: at least 3 points.
-- Clothes are slightly larger `body` or `loft` shapes over the body, with hems (`tube` closed loops), buttons, belt.
+- Clothes are slightly larger `body` or `loft` shapes over the body, with hems (`tube` closed loops), folds, buttons, belt.
 
-### Buildings
-- Storey 2.8-3.0 m, door 0.9 x 2.1, window sill at 0.9, wall 0.25-0.30 thick, roof overhang 0.3-0.5, stair riser 0.17.
-- Walls are boxes with `cut` openings. Every window = recess + frame + mullions + glass + sill + lintel. Every door = frame + leaf with panels + handle + step.
-- Pitched roof: two thick slabs meeting at a ridge cap, or `plate` triangles for gables plus rows of tiles. Add fascia, gutter, downpipe, chimney.
-- Add a ground slab, path, and 2-3 planted items for scale. Use `studio("outdoor")`.
+## Grown or shaped without a plan (plants, food, stone, dough)
 
-### Plants
-- Trunk: `tube` with 5+ points, slight wander, radius tapering to 30%. Branches start INSIDE the trunk.
-- Leaves: `leaf` in a loop with golden angle `i * 137.5`, size and tilt changing with i. Trees: make 2-3 leaf shapes and `scatter` them over hidden-size `ball` clumps (`min_up=-1`).
-- Pot: `lathe` with `wall` and a rim; soil disc 1-2 cm below the rim.
-
-### Food
-- Nothing is perfectly round: use `rough_up` with small amounts, `fuse` for dough, `power` 2.2-2.6 for buns.
-- Layer: base, filling that overhangs irregularly, sauce, toppings with `scatter`. Serve it on a plate or board.
-
-### Electronics and appliances
-- Housing is two shells with a visible 1 mm seam (thin dark box slightly inset), not one box.
-- Screens are inset, dark glass over a thin glow panel. Buttons have a gap around them. Add ports, vents (rows of thin cuts), feet, logo, status light.
-
-### Cameras, lenses, clocks, instruments
-- Main photo: exactly from the front, camera level, lens mounted. Pass `height=` (body without knobs or with them, as in the photo). Seen from above, the top cover grows and the whole camera looks clumsy.
-- Leather: `mat("Vulcanite", "leather", "#1C1C1E", photo=0.9)` on parts that lie exactly on the photo gives the real grain. Self-timer lever, buttons and screws on top: own metal material, positions from a grid crop.
-- Write down as numbers before you build: height of base plate, leather and top cover; diameter and length of the lens from the maker's data; lens centre to body centre. The top cover of a rangefinder is low: about a quarter of the height.
-- Body: `plate` with rounded ends (top view outline, `plane="XY"`) for base plate, leather-covered middle and top cover, each its own part with a 0.2 mm step between them. Leather: `mat(..., "leather", scale=0.5)`, slightly set back.
-- A lens is a stack of rings along the axis. Everything around the glass needs a hole, or it covers the glass:
-
-```python
-lathe("Lens_Tube", [(0.0225, 0), (0.0240, 0.0006), (0.0240, 0.004), (0.0228, 0.0046), (0.0228, 0.040)], (0, -0.050, 0), "Chrome", axis="Y", hole=0.0195)
-knurl("Lens_FocusRing", 0.0255, 0.009, (0, -0.038, 0), "Chrome", axis="Y", hole=0.021)
-lathe("Lens_NameRing", [(0.0168, 0.0022), (0.0194, 0.0010), (0.0194, 0.0036), (0.0168, 0.0036)], (0, -0.050, 0), "Black", axis="Y", round=0, closed=True)
-optic("Lens_Optic", 0.0160, (0, -0.0472, 0), "-Y", coating="violet", iris=0.6)
-text("Lens_Name", "SUMMICRON 1:2/50", 0.0013, 0.0001, (0, -0.0486, 0), "WhiteInk", arc=0.0174, start=90)
-```
-
-- Windows: `window("Win_Finder", 0.0185, 0.0125, (0.048, FRONT_Y, 0.066), "Chrome")`: frame and dark domed glass in one call, placed ON the surface. Never a flat coloured panel, never a flat glass plate.
-- Dials: `knurl` + a flat top disc + `text(..., face="top", arc=...)` with one number per call, turned with `start`.
-- Chrome on cameras is satin: `mat("Chrome", "steel", "#C9C8C4", rough=0.28)`. Only lever edges and rings are mirror-bright.
-- Black engraved letters: `mat("Ink", "ink", "#161616")`.
-
-### Traced parts (tools, weapon props, instruments, bottles, shoes, anything with a side photo)
-- `follow` gives the real edges, `trace` makes the solid, `press` stamps the ribs, `photo` brings the real surface. A curved rifle magazine, complete:
-
-```python
-F = follow((-0.018, 0.166), (-0.098, 0.050))          # front edge, top to bottom, two points read off the grid
-R = follow((0.044, 0.166), (-0.069, 0.001))           # rear edge, same direction
-F, R = [(F[0][0], 0.176)] + F, [(R[0][0], 0.176)] + R  # run up into the receiver
-trace("Magazine_Body", F, R, 0.0265, "MagSteel", power=9, ends="cut",      # MagSteel: "blued", photo=0.75
-      press=[rib(k, 0.10, 0.80, 0.0072, 0.0013) for k in (0.30, 0.45, 0.60, 0.75)]     # four even ribs, both sides
-          + [rib(0.075, 0.08, 0.97, 0.0075, 0.0010), rib(0.93, 0.08, 0.97, 0.0080, 0.0011)]   # spines along the edges
-          + [panel(0.16, 0.84, 0.865, 0.955, 0.0008)])                      # raised field at the bottom
-```
-
-- A wooden stock or grip: `trace("Grip_Wood", F, R, [(0, 0.030), (0.2, 0.029), (0.55, 0.033), (0.85, 0.034), (1, 0.031)], "Walnut", power=2.9)` with F and R from `follow` and `photo=0.9` in the material.
-- Measure ribs, pins and slots on a close `grid` crop, so that they lie on those in the photo.
-- Check `compare_image`: photo and model must look like the same object. Everything seen twice is a detail in the wrong place.
-- Machined bodies: `plate(outline, thickness, plane="XZ")` with the traced outline, then `cut` recesses 1-2 mm deep, then raised panels, then pins and rivets.
-- Sheet-metal covers (dust cover, bonnet, lid): the real side profile with its corners, `smooth=False, ends="cut", power=3.2`, ribs with `press`.
-  Only the upper half shows, so put `edge_b` as far below the joint as the top is above it and let the body hide it:
-  `trace("Cover", [(-0.19, 0.223), (-0.167, 0.2485), (-0.160, 0.2506), (0.043, 0.2506)], [(-0.19, 0.213), (0.043, 0.213)], 0.040, "CoverSteel", power=3.2, smooth=False, ends="cut", press=[rib(0.33, 0.16, 0.93, 0.0045, 0.0011)])`
-- Neighbouring metal parts were made in different ways, so give them slightly different steels: cover `#34363A`, body `#4A4C50`, magazine `#55575A`, small pins `#6A6D71`.
-- Round stock (barrels, rods, tubes): `lathe` along the axis with every step in diameter in the profile, not one plain `cyl`.
-- Wooden grips and handguards: `trace` with a changing `depth` list and `power` 2.5-3.5. Add the metal ferrules, bands and screws as separate parts.
-- Few points: a straight stretch needs only its two ends. Every extra point adds a wobble.
-- Pressed ribs, grooves and lines: make the whole row in one loop, all the same length and radius. Do not patch single ribs later.
+- Nothing is perfectly round, straight or even: `rough_up` with small amounts, `skin` or `loft` with changing sections, `fuse` for soft masses.
+- Stems and branches: `tube` with 5 or more points, slight wander, radius getting smaller; they start INSIDE what they grow from.
+- Leaves, petals, scales: `leaf` in a loop, each turned by the golden angle `i * 137.5`, size and tilt changing with i. Many small ones: make 2-3 shapes and `scatter` them.
+- Layers and piles: each layer overhangs irregularly and touches the one below.
+- Colour changes along the piece: `fade`, plus a `swatch` of the real surface.
 
 ## Snippets
 
-Recessed panel: `cut("Door", box("c", (0.3, 0.02, 0.5), (0, -0.21, 0.5)))` where the cutter straddles the front face.
+Recessed panel: `cut("NAME", box("c", (0.3, 0.02, 0.5), (0, -0.21, 0.5)))` where the cutter straddles the front face.
 
-Vent slots: `for i in range(8): cut("Case", box("c", (0.08, 0.02, 0.004), (0, -0.10, 0.10 + i * 0.010), bevel=0))`
+Row of slots: `for i in range(N): cut("NAME", box("c", (WIDTH, 0.02, HEIGHT), (0, FRONT_Y, Z0 + i * PITCH), bevel=0))`
 
-Panel seam around a body: `box("Seam", (W - 0.002, D - 0.002, 0.0015), (0, 0, z), "Black", bevel=0)` between two shells that leave a 1.5 mm gap.
+Seam around a body: `box("NAME_Seam", (W - 0.002, D - 0.002, 0.0015), (0, 0, z), "DARK", bevel=0)` between two shells that leave a 1.5 mm gap.
 
-Row of evenly spaced slats: `for i in range(n): box(f"Slat_{i+1}", (w, t, h), (-W/2 + w/2 + i * (W - w) / (n - 1), 0, z), "Oak")`
+Row of evenly spaced bars: `for i in range(n): box(f"Bar_{i+1}", (w, t, h), (-W/2 + w/2 + i * (W - w) / (n - 1), 0, z), "SURFACE")`
 
-Four legs: build `Leg_FL`, `mirror("Leg_FL")`, then `mirror("Leg_F*", "Y")` gives `Leg_BL` and `Leg_BR`.
+Four of the same: build `Leg_FL`, `mirror("Leg_FL")`, then `mirror("Leg_F*", "Y")` gives `Leg_BL` and `Leg_BR`.
 
-A custom shape with `skin` (a pointed ear; the same pattern makes blades, fins, petals, stocks):
+A shape of your own with `skin` (a pointed blade; the same pattern makes ears, fins, petals, handles):
 
 ```python
-def ear_rings(cx, z0, height, width, thick, lean=0.02, n=32, rows=28):
+def blade(cx, z0, height, width, thick, lean=0.02, n=32, rows=28):
     rings = []
     for i in range(rows):
         t = i / (rows - 1)                                  # 0 = base, 1 = tip
@@ -279,8 +296,8 @@ def ear_rings(cx, z0, height, width, thick, lean=0.02, n=32, rows=28):
         rings.append([(cx - lean * t + w * math.cos(a), d * math.sin(a), z0 + height * t)
                       for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
     return rings
-skin("Ear_L", ear_rings(-0.07, 0.17, 0.17, 0.10, 0.03), "EarFur")
-mirror("Ear_L")
+skin("NAME_L", blade(-0.07, 0.17, 0.17, 0.10, 0.03), "SURFACE")
+mirror("NAME_L")
 ```
 
-Stitching: `radial` or a loop of tiny `tube`s 4 mm long, 2 mm apart, 0.4 mm radius, along the seam.
+Stitching: `radial` or a loop of tiny `tube`s along the seam; length, distance and thickness of one stitch measured in a close photo.

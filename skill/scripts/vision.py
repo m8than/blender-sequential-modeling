@@ -3,6 +3,7 @@ cut   IN OUT.png [x0 y0 x1 y1]   object cut out of any background (BiRefNet lite
 depth IN OUT.npy                 relative nearness 0..1 per pixel (Depth Anything V2 small, Apache 2.0)
 block DEPTH.npy MASK.npy OUT.npy  is something standing in front of the object?
 warp  IN.npz OUT.npz             smooth 2D warp that carries silhouette `src` onto silhouette `dst`
+judge JOBS.json OUT.json          cut and measure a whole pile of photos in one go
 setup                            download the two models"""
 import os
 import sys
@@ -15,10 +16,17 @@ URL = {"birefnet_lite.onnx": "https://github.com/danielgatis/rembg/releases/down
 MEAN, STD = np.array([.485, .456, .406], np.float32), np.array([.229, .224, .225], np.float32)
 
 
+_NET = {}
+
+
 def net(name, im, w, h):
     import onnxruntime as ort
     from PIL import Image
-    s = ort.InferenceSession(os.path.join(HOME, name), providers=["CPUExecutionProvider"])
+    if name not in _NET:
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = max(2, (os.cpu_count() or 4) // 2)  # leave the PC usable
+        _NET[name] = ort.InferenceSession(os.path.join(HOME, name), o, providers=["CPUExecutionProvider"])
+    s = _NET[name]
     x = (np.asarray(im.resize((w, h), Image.LANCZOS), np.float32) / 255 - MEAN) / STD
     return s.run(None, {s.get_inputs()[0].name: x.transpose(2, 0, 1)[None].astype(np.float32)})[-1].squeeze().astype(np.float32)
 
@@ -124,6 +132,68 @@ def block(depth_, mask_, out):
     np.save(out, np.array([hit.sum() / max(1, ok.sum()), q[0], q[1]], np.float32))
 
 
+def judge(jobs, out):
+    """jobs = [{src, cut, depth, front}] -> the same list with what was measured. Stops after 200 s; what is left has no entry "long"."""
+    import json
+    import time
+    from PIL import Image
+    from scipy.ndimage import binary_erosion, gaussian_filter, label
+    t0 = time.time()
+    J = json.load(open(jobs, encoding="utf-8"))
+    for j in J:
+        if time.time() - t0 > 170:
+            break
+        try:
+            if not os.path.exists(j["cut"]):
+                cut(j["src"], j["cut"])
+            im = Image.open(j["src"]).convert("RGB")
+            m = Image.open(j["cut"]).getchannel("A")
+            m = np.asarray(m if m.size == im.size else m.resize(im.size)) > 127
+        except (SystemExit, Exception) as e:
+            j["fail"] = str(e)[:80]
+            continue
+        H, W = m.shape
+        k = max(1, max(H, W) // 700)
+        q = m[::k, ::k]
+        lab, n = label(q)
+        ar = np.bincount(lab.ravel())[1:] if n else np.array([0])
+        big = lab == 1 + int(ar.argmax())
+        j["pieces"] = int((ar > 0.12 * ar.max()).sum())
+        ys, xs = np.where(big)
+        box = [int(xs.min() * k), int(ys.min() * k), min(W, int((xs.max() + 1) * k)), min(H, int((ys.max() + 1) * k))]
+        long_ = max(box[2] - box[0], box[3] - box[1])
+        j["box"], j["long"] = box, int(long_)
+        e = {"top": big[0], "bottom": big[-1], "left": big[:, 0], "right": big[:, -1]}
+        j["cut_off"] = [a for a, v in e.items() if v.sum() * k > 0.05 * long_]
+        g = np.asarray(im.crop(box), np.float32)
+        c = g.max(2) - g.min(2)
+        inn = binary_erosion(np.asarray(Image.fromarray((m[box[1]:box[3], box[0]:box[2]] * 255).astype(np.uint8))) > 127, iterations=4)
+        if inn.sum() < 400:
+            inn[:] = True
+        l = g @ np.array([.3, .59, .11], np.float32)
+        d1, d3 = l - gaussian_filter(l, 0.8), l - gaussian_filter(l, 3.0)
+        j["crisp"] = float(d1[inn].std() / max(1e-3, d3[inn].std()))
+        j["blown"], j["black"] = float((l[inn] > 250).mean()), float((l[inn] < 9).mean())
+        j["grey"] = float(np.percentile(c[inn], 90)) < 9
+    good = sorted((j for j in J if j.get("long") and not j["cut_off"]), key=lambda j: -j["long"])[:12]
+    for j in good:
+        if time.time() - t0 > 200:
+            break
+        try:
+            if not os.path.exists(j["front"]):
+                if not os.path.exists(j["depth"]):
+                    depth(j["src"], j["depth"])
+                q = j["front"] + ".mask.npy"
+                np.save(q, np.asarray(Image.open(j["cut"]).getchannel("A")) > 127)
+                block(j["depth"], q, j["front"])
+                os.remove(q)
+            j["hidden"] = float(np.load(j["front"])[0])
+        except Exception as e:
+            j["hidden_fail"] = str(e)[:80]
+    json.dump(J, open(out, "w", encoding="utf-8"))
+    print(round(time.time() - t0, 1), "s")
+
+
 def setup():
     import urllib.request
     os.makedirs(HOME, exist_ok=True)
@@ -141,4 +211,4 @@ if __name__ == "__main__":
     if c == "cut":
         cut(a[0], a[1], [float(v) for v in a[2:6]] or None)
     else:
-        {"depth": depth, "warp": warp, "block": block, "setup": setup}[c](*a)
+        {"depth": depth, "warp": warp, "block": block, "judge": judge, "setup": setup}[c](*a)

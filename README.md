@@ -2,11 +2,11 @@
 
 A skill for [OpenCode](https://opencode.ai) that lets an AI model, even a cheap one, build realistic 3D models in Blender from real reference photos.
 
-Version 3.8
+Version 3.9, release candidate 17. The previous version is tagged [`v3.8`](https://github.com/m8than/blender-sequential-modeling/tree/v3.8).
 
-![A brass blowlamp built with this skill, front and far side](examples/blowlamp.jpg)
+![A brass blowlamp built with this skill, seen from three sides](examples/blowlamp.jpg)
 
-*Built by DeepSeek V4.1 Flash without any help, in about two hours for just under $1. Left: its best side. Right: the far side, where a handle is wrongly stuck to the tank.*
+*Built by DeepSeek V4.1 Flash without any help, in about three hours for just under $1. Known faults: the handles are too thick and end beside their bracket instead of in it.*
 
 ## How it works
 
@@ -14,7 +14,8 @@ Version 3.8
 2. **Measured shapes.** It takes outlines, sizes and colours from the main photo instead of guessing them.
 3. **One part at a time.** Each part is its own Python script with at most four rounds. The best round is kept, not the last one.
 4. **Every build is checked.** The kit compares the model with the photo and lists loose parts, wrong sizes and wrong materials.
-5. **A critic at the end.** A second agent sees only the pictures, lists the worst faults, and judges again after the fixes.
+5. **Quick drafts, full quality at the end.** Builds in between are rendered in a fast, simpler quality to save time and keep the PC usable.
+6. **A critic at the end.** A second agent sees only the pictures, lists the worst faults, and judges again after the fixes.
 
 The result is a `.blend` file, final pictures and the scripts that build the model.
 
@@ -66,4 +67,4 @@ The kit can put the colours of a reference photo onto the model. Check the licen
 
 ## Credits
 
-The blowlamp was modelled after, and takes surface colours from, [Circa 1940s Radius Ltd No 48 half pint kerosene blowtorch made in Sweden view 3](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_3.jpg) by R. Henrik Nilsson, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The photo was cropped, evened out and projected onto a 3D model.
+The blowlamp was modelled after five photos by R. Henrik Nilsson, "Circa 1940s Radius Ltd No 48 half pint kerosene blowtorch made in Sweden", [view 1](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_1.jpg), [view 2](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_2.jpg), [view 3](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_3.jpg), [view 4](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_4.jpg), [view 5](https://commons.wikimedia.org/wiki/File:Circa_1940s_Radius_Ltd_No_48_half_pint_kerosene_blowtorch_made_in_Sweden_view_5.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Surface colours were taken from view 1: small areas were cropped, evened out and turned into materials.
