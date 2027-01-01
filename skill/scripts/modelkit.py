@@ -5573,6 +5573,175 @@ def _hold_notes(names, P, surf, tree, joined, lo, hi, diag, inside, solo):
     return out[:8]
 
 
+def _near_box(P_, T_, l_, h_, n, seed=0):
+    """Points spread evenly over the piece of a surface that lies in a box."""
+    q = P_[T_].astype(float)
+    q = q[np.all(q.max(1) >= l_, 1) & np.all(q.min(1) <= h_, 1)]
+    if not len(q):
+        return np.zeros((0, 3))
+    r = np.random.default_rng(seed)
+    q0 = np.clip(q, l_, h_)  # a long triangle counts only with about the part inside the box
+    ar = np.linalg.norm(np.cross(q0[:, 1] - q0[:, 0], q0[:, 2] - q0[:, 0]), axis=1) + 0.02 * np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) + 1e-18
+    i = np.searchsorted(np.cumsum(ar) / ar.sum(), r.random(12 * n) * 0.999999)
+    u, v = r.random((2, 12 * n))
+    k = u + v > 1
+    u[k], v[k] = 1 - u[k], 1 - v[k]
+    s = q[i, 0] + u[:, None] * (q[i, 1] - q[i, 0]) + v[:, None] * (q[i, 2] - q[i, 0])
+    return s[np.all((s >= l_) & (s <= h_), 1)][:n]
+
+
+def _crossings(names, P, T, tree, joined, lo, hi, diag, inside, n=220):
+    """Places where part a runs through solid b and comes out on the other side.
+    [(a, b, where, direction, a's thickness, length inside b, how far a goes on (shorter side), covered on one / other flank, a's width there, width inside b, share)]"""
+    e, out = 1e-5 * diag, []
+    L_, H_, K_ = np.array([lo[k] for k in tree]), np.array([hi[k] for k in tree]), list(tree)
+    fan = [Vector(q).normalized() for q in ((x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)) if any(q)]
+
+    def open_(p, nr):
+        """Share of the directions in front of a surface point from which it can be seen."""
+        o, ok, al = np.array(p), 0, 0
+        for d in fan:
+            if d.dot(nr) < 0.2:
+                continue
+            al += 1
+            v = np.where(np.abs(np.array(d)) < 1e-9, 1e-9, np.array(d))
+            t1, t2 = (L_ - o) / v, (H_ - o) / v
+            near, away = np.minimum(t1, t2).max(1), np.maximum(t1, t2).min(1)
+            ok += not any(tree[K_[i]].ray_cast(p, d)[0] is not None for i in np.flatnonzero((away >= np.maximum(near, 0))))
+        return ok / max(1, al)
+
+    def seen(a, m, d, t):
+        """Is part a in plain view at m + d, on one of its faces?"""
+        p = m + d
+        q, nr, _, _ = tree[a].find_nearest(p)
+        if q is None:
+            return 0.0
+        back = tree[a].ray_cast(q - nr * e, -nr)
+        r = open_(q + nr * (20 * e), nr)
+        if back[0] is not None:
+            r = max(r, open_(back[0] - nr * (20 * e), -nr))
+        return r
+
+    def reach(t, p, d):
+        h = t.ray_cast(p, d)
+        return h[3] if h[0] is not None else 0.0
+    for a, b in sorted(joined):
+        if a not in T or b not in T:
+            continue
+        l_, h_ = np.maximum(lo[a], lo[b]) - e, np.minimum(hi[a], hi[b]) + e
+        if np.any(h_ <= l_):
+            continue
+        S, got = _near_box(P[a], T[a], l_, h_, n), []
+        if len(S) < 8:
+            continue
+        for c in S.tolist():
+            c = Vector(c)
+            _, nr, _, _ = tree[a].find_nearest(c)
+            if nr is None or not inside(c, tree[b]):
+                continue
+            h = tree[a].ray_cast(c - nr * e, -nr)
+            if h[0] is None or not inside(h[0], tree[b]):
+                continue
+            t, m = h[3], (c + h[0]) / 2
+            if t < 4 * e or not inside(m, tree[b]):
+                continue
+            u = nr.orthogonal().normalized()
+            v, best = nr.cross(u), None
+            for k in range(12):
+                w = k * math.pi / 12
+                d = u * math.cos(w) + v * math.sin(w)
+                a1, a2, b1, b2 = reach(tree[a], m, d), reach(tree[a], m, -d), reach(tree[b], m, d), reach(tree[b], m, -d)
+                go = min(a1 - b1, a2 - b2)
+                if min(b1, b2) > 0 and go > 0.3 * t and (best is None or go > best[0]):
+                    best = (go, d, b1 + b2)
+            if best is None:
+                got.append(None)
+                continue
+            go, d, ln = best
+            w = nr.cross(d)
+            a1, a2, b1, b2 = reach(tree[a], m, w), reach(tree[a], m, -w), reach(tree[b], m, w), reach(tree[b], m, -w)
+            got.append((go, d, ln, t, m, b1 >= a1 - 0.02 * t, b2 >= a2 - 0.02 * t, a1 + a2, min(a1, b1) + min(a2, b2), nr))
+        yes = [g for g in got if g]
+        if len(yes) >= max(4, 0.15 * len(got)):
+            r_ = np.random.default_rng(2)
+            vis, even, visb, big, mid, w0 = [], [], [], [], [], P[b][:: max(1, len(P[b]) // 3000)]
+            for i in r_.permutation(len(yes))[:5]:
+                go, d, ln, t, m, _, _, _, _, nr = yes[i]
+                b1, b2 = reach(tree[b], m, d), reach(tree[b], m, -d)
+                k = min(0.5 * t, 0.6 * go)
+                vis.append(min(seen(a, m, d * (b1 + k), t), seen(a, m, -d * (b2 + k), t)))
+                w, size = nr.cross(d), []
+                two = []
+                for sg in (-1, 1):  # does b show on both faces of a?
+                    p = m + nr * (sg * (0.5 * t + 20 * e))
+                    far = max((reach(tree[b], p, nr * sg), 0.0))
+                    if not inside(p, tree[b]):
+                        two.append(0.0)
+                        continue
+                    q, nb, _, _ = tree[b].find_nearest(p + nr * (sg * far))
+                    best = open_(q + nb * (20 * e), nb) if q is not None else 0.0
+                    for u in (d, -d, w, -w):
+                        f_ = reach(tree[b], p, u)
+                        q, nb, _, _ = tree[b].find_nearest(p + u * f_)
+                        if q is not None and nb is not None:
+                            best = max(best, open_(q + nb * (20 * e), nb))
+                    two.append(best)
+                visb.append(min(two))
+                for sg in (-0.45, 0.45):  # how big is b where it goes in and where it comes out of a?
+                    p = m + nr * (sg * t)
+                    size.append((reach(tree[b], p, d) + reach(tree[b], p, -d)) * (reach(tree[b], p, w) + reach(tree[b], p, -w)) if inside(p, tree[b]) else 0.0)
+                u_ = tree[b].find_nearest(m + d * b1)[1]  # measured along the face that a comes out of, also when a runs through at an angle
+                u_ = nr - u_ * nr.dot(u_) if u_ is not None else nr
+                u_ = u_.normalized() if u_.length > 0.2 else nr
+                q_ = sorted((reach(tree[b], m, u_), reach(tree[b], m, -u_)))
+                mid.append(q_[0] / max(q_[1], 1e-9))
+                big.append(max(float(np.ptp(w0 @ np.array(q_))) / max(f_, 1e-9) for q_, f_ in ((w, reach(tree[b], m, w) + reach(tree[b], m, -w)), (d, ln))))
+                even.append(min(size) / max(max(size), 1e-18))
+            med = lambda f: float(np.median([f(g) for g in yes]))
+            one = float(np.mean([g[5] != g[6] for g in yes]))
+            both = float(np.mean([g[5] and g[6] for g in yes]))
+            out_ = None  # the shortest way out of b for the stretch that is inside it
+            g0 = yes[len(yes) // 2]
+            w = g0[9].cross(g0[1])
+            for u in (g0[9], -g0[9], w, -w):
+                q_ = max(reach(tree[b], g[4], u) + reach(tree[a], g[4], -u) for g in yes)
+                if out_ is None or q_ < out_[0]:
+                    out_ = (q_, np.array(u) * q_ * 1.05)
+            out.append(dict(a=a, b=b, at=np.median([list(g[4]) for g in yes], 0), t=med(lambda g: g[3]), ln=med(lambda g: g[2]), go=med(lambda g: g[0]), one=one, both=both, wide=med(lambda g: g[7]), cut=med(lambda g: g[8]), n=len(yes), of=len(got), pts=len(S), vis=float(np.median(vis)), even=float(np.median(even)), visb=float(np.sort(visb)[-2:][0]), big=float(np.median(big)), mid=float(np.median(mid)), out=out_))
+    return out
+
+
+def _clip_notes(names, P, T, tree, joined, lo, hi, diag, inside, own):
+    """Warnings for parts that run through a neighbour and come out again in plain view."""
+    skip = lambda k: re.search("whisker|hair|lash|bristle|thread|stitch|claw|soot|glow|flame|grime|dirt|weld|solder|glue|seam|groove|line$", k, re.I)
+    ok = {k for k in names if k in T and not skip(k)}
+    near = {(a, b) for a, b in joined if a in ok and b in ok and (a in own or b in own)}
+    found = []
+    for r in _crossings(names, P, T, tree, near, lo, hi, diag, inside):
+        size = (r["ln"] * r["cut"]) ** 0.5
+        same = r["a"].split("_")[0] == r["b"].split("_")[0]
+        pin = r["one"] < 0.5 and r["even"] > 0.75 and r["big"] < 3
+        if r["both"] >= 0.5 and not same and r["wide"] > 3 * r["t"] and r["mid"] < 0.2:  # a flat strap through the rim of something: no axle, no bolt, no rail in a post
+            r["visb"] = 1.0
+        elif r["both"] >= 0.5:
+            continue
+        if pin or r["vis"] < 0.12 or r["visb"] < 0.1 or size < 0.015 * diag or (same and r["go"] < 1.2 * r["t"]):
+            continue
+        found.append((size, r))
+    out, said = [], set()
+    kin = lambda k: re.sub(r"(_(L|R|FL|FR|BL|BR|F|B|\d+))+$", "", k)
+    f3 = lambda a: "(" + ", ".join(f"{float(x):.3g}" for x in a) + ")"
+    for size, r in sorted(found, key=lambda q: -q[0]):
+        a, b = r["a"], r["b"]
+        if frozenset((kin(a), kin(b))) in said:
+            continue
+        said.add(frozenset((kin(a), kin(b))))
+        v = r["out"][1]
+        out.append(f"CLIPPING: {a} and {b} cut through each other at {f3(r['at'])}: {1000 * r['ln']:.0f} mm of {a} vanish inside {b} and come out again. Two solid things cannot be in the same place. Look at that spot in the photo, then lead the thinner or looser one (strap, wire, handle, lever, rim) past the other, "
+                   f"lying on its surface. Moving only that stretch by about {f3(v)} for {a}, or {f3(-v)} for {b}, gets it clear. Leave it only if the photo shows a real slot, notch or lap joint there. See it with mk.shot(project, close=[{a!r}, {b!r}]).")
+    return out[:4]
+
+
 def check():
     """Measure the model and list problems with the fix for each one."""
     objs = _model_objects()
@@ -5580,7 +5749,7 @@ def check():
         return dict(verdict="FAIL", problems=["the scene has no visible objects"])
     dg = bpy.context.evaluated_depsgraph_get()
     dg.update()
-    P, tree, tris, surf = {}, {}, 0, {}
+    P, tree, tris, surf, T3 = {}, {}, 0, {}, {}
     for o in objs:
         ev = o.evaluated_get(dg)
         me = ev.to_mesh()
@@ -5594,6 +5763,10 @@ def check():
             P[o.name] = w
             if not o.get("mk_scatter"):
                 tree[o.name] = BVHTree.FromPolygons([Vector(x) for x in w.tolist()], [tuple(p.vertices) for p in me.polygons])
+                me.calc_loop_triangles()
+                t_ = np.empty(len(me.loop_triangles) * 3, np.int32)
+                me.loop_triangles.foreach_get("vertices", t_)
+                T3[o.name] = t_.reshape(-1, 3)
                 if not o.get("mk_ctx"):
                     surf[o.name] = _surface_points(me, w)
         ev.to_mesh_clear()
@@ -5732,6 +5905,10 @@ def check():
 
     if len(surf) > 1 and len(surf) < 700:
         warnings += _hold_notes([k for k in names if k in surf and len(surf[k][0]) and not re.search("whisker|hair|lash|bristle|thread|stitch|claw|soot|glow|flame", k, re.I)], P, surf, tree, joined, lo, hi, diag, inside, solo)
+
+    if 1 < len(names) < 700:
+        coat_ = {str(x.get("mk_furof", "")) for x in bpy.context.scene.objects if x.get("mk_fur")}
+        warnings += _clip_notes([k for k in names if k not in coat_], P, T3, tree, joined, lo, hi, diag, inside, set(surf))
 
     short = []
     for a in names:  # a rail that reaches past a post it touches is an overhang, not a mistake

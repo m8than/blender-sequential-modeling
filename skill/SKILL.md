@@ -59,6 +59,7 @@ result = mk.build("C:/full/path/project/main.py")
   Do not follow it for a part that you deliberately built differently from the photo.
 - `ENDS IN THE AIR` under `warnings`: a leg, rail or strap stops just beside the part it belongs in. Real joints go into each other: lengthen it.
 - `BARELY HELD`, `GAP`: a part touches its neighbour only on a tiny spot, or stands a hair beside it. From one side it looks right, from the next one it hangs in the air. Look at that joint in a close photo from the side, then let the part run into its neighbour at full thickness or build what joins them. Several parts that are ONE piece in reality (a carved end on its shaft, a cast foot on its body): one `skin`, `lathe` or `mesh` through all of them, not two solids put against each other.
+- `CLIPPING`: a part runs through a solid neighbour and comes out again, like a strap through the rim of a disc. Everyone sees it at once. Look at the spot in a close photo, then change the points of the thinner part near there so that it lies ON the other one or passes beside it; the line gives the way and the distance. Build again until the line is gone. It may stay only if you have seen the slot, notch or lap joint in the photo; then cut that slot with `cut()`.
 - `angle_image`, `angle_match_percent`, `angle_errors` (only with `angle()`): the model seen by the camera of that photo, and which part sticks out or falls short by how many mm.
 - `outline_errors` says where the shape is off and by how many mm. `gaps` lists places where you look through the model but not through the photo, or the other way round.
   `colour_fixes` says which hex value to change to. `notes` says what the kit changed or could not do. Read and follow all four.
@@ -286,7 +287,7 @@ Ask what is wrong, or list the 5 worst faults yourself. Work only on the parts t
 - **Overdone**: strong grain, heavy scratches, blotches, more wear than in the photo. Turn it down.
 - **Wobbly edges**: a line that is straight on the real thing must be straight. Remove points from the trace.
 - **Clutter**: props the user did not ask for. Remove them unless they clearly help.
-- **Passing through**: cables, straps and scarves must run over a surface, not through it.
+- **Passing through**: cables, straps, wires, handles and levers run over a surface or beside it, never through it. No `CLIPPING` line may be left when you call the critic.
 - **Colour**: too saturated, all the same tone, or a material that looks like the wrong stuff.
 
 ## Kit reference

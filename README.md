@@ -2,18 +2,20 @@
 
 A skill for [OpenCode](https://opencode.ai) that lets an AI model, even a cheap one, build realistic 3D models in Blender from real reference photos.
 
-Version 3.9, release candidate 17. The previous version is tagged [`v3.8`](https://github.com/m8than/blender-sequential-modeling/tree/v3.8).
+Version 3.9, release candidate 18. Older versions are tagged [`v3.9-rc17`](https://github.com/m8than/blender-sequential-modeling/tree/v3.9-rc17) and [`v3.8`](https://github.com/m8than/blender-sequential-modeling/tree/v3.8).
+
+New in release candidate 18: every build is checked for parts that cut through each other. The check was tested on finished models and small test scenes, but no complete model has been built with it yet.
 
 ![A brass blowlamp built with this skill, seen from three sides](examples/blowlamp.jpg)
 
-*Built by DeepSeek V4.1 Flash without any help, in about three hours for just under $1. Known faults: the handles are too thick and end beside their bracket instead of in it.*
+*Built with release candidate 17 by DeepSeek V4.1 Flash without any help, in about three hours for just under $1. Known faults: the strap at the front cuts through the burner's flange and nozzle, which the new check now reports. The handles are too thick and end beside their bracket instead of in it.*
 
 ## How it works
 
 1. **Photos first.** It searches for photos of one exact real thing and looks up its real size.
 2. **Measured shapes.** It takes outlines, sizes and colours from the main photo instead of guessing them.
 3. **One part at a time.** Each part is its own Python script with at most four rounds. The best round is kept, not the last one.
-4. **Every build is checked.** The kit compares the model with the photo and lists loose parts, wrong sizes and wrong materials.
+4. **Every build is checked.** The kit compares the model with the photo and lists loose parts, parts that cut through each other, wrong sizes and wrong materials.
 5. **Quick drafts, full quality at the end.** Builds in between are rendered in a fast, simpler quality to save time and keep the PC usable.
 6. **A critic at the end.** A second agent sees only the pictures, lists the worst faults, and judges again after the fixes.
 

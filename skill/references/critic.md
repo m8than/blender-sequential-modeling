@@ -31,6 +31,7 @@ You only look at pictures, with the `read` tool. You do not use Blender, change 
 Would someone who knows this object spot the fake within two seconds? Then no score may be above 6 for that reason.
 
 Follow every leg, rail, post, strap and cable to both of its ends: does each end go INTO something, in every view you have? Does every part look carried, or does one seem balanced on a point or stuck on from outside? One end that stops in the air: joints at most 5, and it is FIX number 1.
+Then follow it along its whole length: does it dive into a solid neighbour and come out again on the other side, where the photo shows it passing in front, behind or around? Solid through solid: joints at most 5, and it is one of the first three FIXES.
 Look at every joint between two materials in the final picture. Colour or shine of the one on the other, a joint several mm beside the one in the photo: joints and surface at most 6.
 
 Signs of a computer-made part. Look for each one and name the part if you see it: puffy or domed ends on sheet metal; ribs, strips or panels that lie on top
