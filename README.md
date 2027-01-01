@@ -8,7 +8,7 @@ New in release candidate 18: every build is checked for parts that cut through e
 
 ![A brass blowlamp built with this skill, seen from three sides](examples/blowlamp.jpg)
 
-*Built with release candidate 17 by DeepSeek V4.1 Flash without any help, in about three hours for just under $1. Known faults: the strap at the front cuts through the burner's flange and nozzle, which the new check now reports. The handles are too thick and end beside their bracket instead of in it.*
+*Built with release candidate 17 by DeepSeek V4.1 Flash in about three hours for just under $1. One part was corrected afterwards by another AI model, Claude: the strap at the front cut through the burner's flange and nozzle, and is now one piece of sheet metal as on the real lamp. The new check finds that fault, but does not repair it by itself. Known faults that are left: the handles are too thick, end beside their bracket instead of in it, and one cuts into the valve.*
 
 ## How it works
 
